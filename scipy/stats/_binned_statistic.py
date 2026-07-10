@@ -695,28 +695,21 @@ def binned_statistic_dd(sample, values, statistic='mean',
 
 
 def _calc_binned_statistic(Vdim, bin_numbers, result, values, stat_func):
-    unique_bin_numbers = np.unique(bin_numbers)
+    order = np.argsort(bin_numbers, kind='stable')
+    sorted_bins = bin_numbers[order]
+    if sorted_bins.size == 0:
+        return
+    starts = np.append(0, np.flatnonzero(sorted_bins[1:] != sorted_bins[:-1]) + 1)
+    ends = np.append(starts[1:], sorted_bins.size)
+    unique_bin_numbers = sorted_bins[starts].tolist()
+    starts, ends = starts.tolist(), ends.tolist()
     for vv in builtins.range(Vdim):
-        bin_map = _create_binned_data(bin_numbers, unique_bin_numbers,
-                                      values, vv)
-        for i in unique_bin_numbers:
-            stat = stat_func(np.array(bin_map[i]))
+        sorted_values = values[vv][order]
+        for i, start, end in zip(unique_bin_numbers, starts, ends):
+            stat = stat_func(sorted_values[start:end])
             if np.iscomplexobj(stat) and not np.iscomplexobj(result):
                 raise ValueError("The statistic function returns complex ")
             result[vv, i] = stat
-
-
-def _create_binned_data(bin_numbers, unique_bin_numbers, values, vv):
-    """ Create hashmap of bin ids to values in bins
-    key: bin number
-    value: list of binned data
-    """
-    bin_map = dict()
-    for i in unique_bin_numbers:
-        bin_map[i] = []
-    for i in builtins.range(len(bin_numbers)):
-        bin_map[bin_numbers[i]].append(values[vv, i])
-    return bin_map
 
 
 def _bin_edges(sample, bins=None, range=None):
